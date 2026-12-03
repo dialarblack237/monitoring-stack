@@ -1,0 +1,4 @@
+# Runtime dependencies of the demo app (pinned to versions the test-suite was run with)
+fastapi==0.165.0
+uvicorn==0.55.0
+prometheus-client==0.26.0

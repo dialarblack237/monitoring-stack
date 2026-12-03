@@ -1,0 +1,78 @@
+# Alert rules. Every rule carries severity, for, summary, description and runbook_url.
+# Runbooks: docs/runbooks/<AlertName>.md
+groups:
+  - name: application
+    rules:
+      - alert: HighErrorRate
+        expr: job:http_request_error_ratio:rate5m{job="demo-app"} > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx ratio on {{ $labels.job }}"
+          description: "{{ $labels.job }} has returned {{ $value | humanizePercentage }} 5xx responses over the last 5m (threshold 5%)."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/HighErrorRate.md"
+
+      - alert: HighLatencyP95
+        expr: job:http_request_duration_seconds:p95_5m{job="demo-app"} > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 latency above 500ms on {{ $labels.job }}"
+          description: "p95 latency of {{ $labels.job }} is {{ $value | humanizeDuration }} (threshold 500ms) over 5m."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/HighLatencyP95.md"
+
+  - name: availability
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target {{ $labels.instance }} is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} (job {{ $labels.job }}) for 2 minutes."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/InstanceDown.md"
+
+      - alert: SSLCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in under 14 days"
+          description: "The certificate served by {{ $labels.instance }} expires in {{ $value | printf \"%.1f\" }} days."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/SSLCertExpiringSoon.md"
+
+  - name: host
+    rules:
+      - alert: HighCPU
+        expr: instance:node_cpu_utilisation:ratio_rate5m > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU above 85% on {{ $labels.instance }}"
+          description: "CPU utilisation on {{ $labels.instance }} is {{ $value | humanizePercentage }} (5m average)."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/HighCPU.md"
+
+      - alert: HighMemory
+        expr: instance:node_memory_utilisation:ratio > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory above 90% on {{ $labels.instance }}"
+          description: "Memory utilisation (1 - MemAvailable/MemTotal) on {{ $labels.instance }} is {{ $value | humanizePercentage }}."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/HighMemory.md"
+
+      - alert: DiskWillFillIn4h
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}[1h], 4 * 3600) < 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} predicted to fill within 4h"
+          description: "Linear extrapolation of the last hour of free space on {{ $labels.mountpoint }} ({{ $labels.instance }}) reaches zero within 4 hours."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/DiskWillFillIn4h.md"

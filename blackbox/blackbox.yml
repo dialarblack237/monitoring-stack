@@ -1,0 +1,19 @@
+# blackbox-exporter modules (mounted at /etc/blackbox_exporter/config.yml).
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      valid_status_codes: []   # empty = any 2xx
+      method: GET
+      preferred_ip_protocol: ip4
+  https_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: []
+      method: GET
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+      tls_config:
+        insecure_skip_verify: false

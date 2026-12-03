@@ -1,0 +1,36 @@
+# Recording rules. Naming convention: level:metric:operations
+# (https://prometheus.io/docs/practices/rules/).
+groups:
+  - name: demo_app_red
+    interval: 15s
+    rules:
+      - record: job:http_requests:rate5m
+        expr: sum by (job) (rate(http_requests_total[5m]))
+      - record: job_route:http_requests:rate5m
+        expr: sum by (job, route) (rate(http_requests_total[5m]))
+      - record: job:http_request_errors:rate5m
+        expr: sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+      # The "or ... * 0" arm makes the ratio 0 (not absent) while no 5xx series exists yet.
+      - record: job:http_request_error_ratio:rate5m
+        expr: |
+          (
+            sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+            or
+            sum by (job) (rate(http_requests_total[5m])) * 0
+          )
+          /
+          sum by (job) (rate(http_requests_total[5m]))
+      - record: job:http_request_duration_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket[5m])))
+      - record: job:http_request_duration_seconds:p99_5m
+        expr: histogram_quantile(0.99, sum by (job, le) (rate(http_request_duration_seconds_bucket[5m])))
+      - record: job_route:http_request_duration_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (job, route, le) (rate(http_request_duration_seconds_bucket[5m])))
+
+  - name: host
+    interval: 15s
+    rules:
+      - record: instance:node_cpu_utilisation:ratio_rate5m
+        expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+      - record: instance:node_memory_utilisation:ratio
+        expr: 1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)

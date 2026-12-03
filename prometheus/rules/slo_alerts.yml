@@ -1,0 +1,46 @@
+# Multi-window, multi-burn-rate SLO alerts for a 99.9% availability SLO over 30 days.
+# error budget = 1 - 0.999 = 0.001.  Threshold = burn rate * 0.001.  See docs/slo.md.
+groups:
+  - name: slo_burn_rate
+    rules:
+      - alert: ErrorBudgetBurnFast
+        expr: |
+          job:http_request_error_ratio:rate1h{job="demo-app"} > (14.4 * 0.001)
+          and
+          job:http_request_error_ratio:rate5m{job="demo-app"} > (14.4 * 0.001)
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability-99.9
+        annotations:
+          summary: "Error budget burning at 14.4x on {{ $labels.job }} (2% of 30d budget per hour)"
+          description: "1h and 5m error ratios both exceed 1.44%. At this rate the 30-day budget is gone in about 2 days."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/ErrorBudgetBurnFast.md"
+
+      - alert: ErrorBudgetBurnSlow
+        expr: |
+          job:http_request_error_ratio:rate6h{job="demo-app"} > (6 * 0.001)
+          and
+          job:http_request_error_ratio:rate30m{job="demo-app"} > (6 * 0.001)
+        for: 15m
+        labels:
+          severity: critical
+          slo: availability-99.9
+        annotations:
+          summary: "Error budget burning at 6x on {{ $labels.job }} (5% of 30d budget in 6h)"
+          description: "6h and 30m error ratios both exceed 0.6%. At this rate the 30-day budget is gone in 5 days."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/ErrorBudgetBurnSlow.md"
+
+      - alert: ErrorBudgetBurnTicket
+        expr: |
+          job:http_request_error_ratio:rate3d{job="demo-app"} > (1 * 0.001)
+          and
+          job:http_request_error_ratio:rate6h{job="demo-app"} > (1 * 0.001)
+        for: 1h
+        labels:
+          severity: warning
+          slo: availability-99.9
+        annotations:
+          summary: "Error budget burning at 1x on {{ $labels.job }} (10% of 30d budget in 3d)"
+          description: "3d and 6h error ratios both exceed 0.1%: the budget will be exactly spent at period end if this continues. Open a ticket."
+          runbook_url: "https://github.com/dialarblack237/monitoring-stack/blob/main/docs/runbooks/ErrorBudgetBurnTicket.md"
